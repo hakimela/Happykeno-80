@@ -1,0 +1,13 @@
+{
+  "name": "happy-keno-80",
+  "version": "1.0.0",
+  "description": "Happy Keno 80 Telegram Mini App & Admin Backend (Node.js + Socket.IO)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  }
+}
