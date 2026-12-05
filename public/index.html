@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Happy Keno 80 — Live Draw</title>
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <style>
+    :root {
+      --bg-obsidian: #07090e;
+      --bg-card: #111622;
+      --bg-card-2: #161d2d;
+      --gold: #f5b82e;
+      --gold-bright: #ffd35c;
+      --gold-dim: rgba(245, 184, 46, 0.16);
+      --text-main: #f4f6fb;
+      --text-muted: #98a2b3;
+      --border: rgba(255, 255, 255, 0.09);
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 0 86px 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #151c2e 0%, var(--bg-obsidian) 65%);
+      color: var(--text-main);
+      min-height: 100vh;
+    }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(7, 9, 14, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+    }
+
+    .topbar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.97);
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--gold);
+      letter-spacing: 0.3px;
+    }
+
+    .conn-pill {
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .conn-pill.online {
+      background: rgba(34, 197, 94, 0.16);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .wallets-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      max-width: 640px;
+      margin: 8px auto 0 auto;
+    }
+
+    .wallet-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+
+    .wallet-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .wallet-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      margin-top: 2px;
+    }
+
+    /* Container & Pages */
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+
+    .page {
+      display: none;
+    }
+
+    .page.active {
+      display: block;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    /* Round Status Bar */
+    .round-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .round-num {
+      font-size: 13px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .phase-badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .phase-BETTING {
+      background: rgba(34, 197, 94, 0.18);
+      color: #86efac;
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+
+    .phase-CALCULATING {
+      background: rgba(245, 184, 46, 0.2);
+      color: var(--gold-bright);
+      border: 1px solid rgba(245, 184, 46, 0.45);
+    }
+
+    .phase-DRAWING {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .timer-box {
+      text-align: right;
+    }
+
+    .timer-num {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--gold);
+      line-height: 1;
+    }
+
+    .timer-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Drawn Balls Strip */
+    .drawn-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      min-height: 32px;
+    }
+
+    .ball {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      background: linear-gradient(145deg, var(--gold-bright), var(--gold));
+      color: #111;
+      box-shadow: 0 2px 8px rgba(245, 184, 46, 0.35);
+    }
+
+    /* 80-Number Keno Board */
+    .board-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .keno-grid {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 5px;
+    }
+
+    .num-btn {
+      aspect-ratio: 1 / 1;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg-card-2);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .num-btn.selected {
+      background: var(--gold);
+      color: #090b10;
+      border-color: var(--gold-bright);
+      font-weight: 900;
+    }
+
+    .num-btn.drawn {
+      outline: 2px solid var(--blue);
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+    }
+
+    .num-btn.inspected {
+      outline: 2px solid var(--green);
+    }
+
+    /* Bet Controls (No Clear / No Rebet Last Slip / No Auto-Rebet) */
+    .bet-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-top: 12px;
+    }
+
+    .bet-input {
+      flex: 1;
+      background: var(--bg-obsidian);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      color: var(--text-main);
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .chip-btn {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 9px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .limit-note {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .cut-btn {
+      width: 100%;
+      margin-top: 12px;
+      background: linear-gradient(135deg, var(--gold-bright), var(--gold));
+      color: #0b0e14;
+      border: none;
+      border-radius: 13px;
+      padding: 13px;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .cut-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .feedback-msg {
+      margin-top: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      min-height: 18px;
+    }
+
+    .feedback-ok {
+      color: #86efac;
+    }
+
+    .feedback-err {
+      color: #fca5a5;
+    }
+
+    /* Active Tickets */
+    .ticket-item {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-top: 8px;
+      cursor: pointer;
+    }
+
+    .ticket-item.active-inspect {
+      border-color: var(--green);
+    }
+
+    .ticket-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .ticket-picks {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--gold-bright);
+    }
+
+    /* Forms & Lists */
+    .field-group {
+      margin-bottom: 10px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .field-input, .field-select {
+      width: 100%;
+      background: var(--bg-obsidian);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      color: var(--text-main);
+      font-size: 14px;
+    }
+
+    .action-btn {
+      width: 100%;
+      background: var(--gold);
+      color: #0a0c12;
+      border: none;
+      border-radius: 11px;
+      padding: 11px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .history-card {
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+
+    /* Bottom Dock */
+    .bottom-dock {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 30;
+      background: rgba(7, 9, 14, 0.95);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px;
+    }
+
+    .dock-inner {
+      max-width: 640px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .dock-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 2px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+
+    .dock-btn.active {
+      color: var(--gold-bright);
+      background: var(--gold-dim);
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-row">
+      <div class="brand-group">
+        <button class="icon-btn" id="btnBack" title="Back">←</button>
+        <button class="icon-btn" id="btnHome" title="Home">🏠</button>
+        <span class="brand-title">HAPPY KENO 80</span>
+      </div>
+      <div class="brand-group">
+        <span class="conn-pill" id="connPill">OFFLINE</span>
+        <button class="icon-btn" id="btnLang">አማ</button>
+        <button class="icon-btn" id="btnSound">🔊</button>
+      </div>
+    </div>
+
+    <div class="wallets-strip">
+      <div class="wallet-box" id="openDepositFromMain">
+        <div class="wallet-label">
+          <span data-i18n="mainWallet">Main (Play) Wallet</span>
+          <span>+</span>
+        </div>
+        <div class="wallet-val" id="mainWalletVal">0.00 ETB</div>
+      </div>
+      <div class="wallet-box" id="openWithdrawFromWin">
+        <div class="wallet-label">
+          <span data-i18n="winWallet">Win Wallet</span>
+          <span>↗</span>
+        </div>
+        <div class="wallet-val" id="winWalletVal">0.00 ETB</div>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HOME / GAME PAGE -->
+    <section class="page active" id="page-home">
+      <div class="card">
+        <div class="round-header">
+          <div>
+            <div class="round-num" id="roundLabel">Round #101</div>
+            <span class="phase-badge phase-BETTING" id="phaseBadge">BETTING</span>
+          </div>
+          <div class="timer-box">
+            <div class="timer-num" id="timerNum">60s</div>
+            <div class="timer-sub" id="timerSub">Place your bet</div>
+          </div>
+        </div>
+        <div class="drawn-strip" id="drawnStrip"></div>
+      </div>
+
+      <div class="card">
+        <div class="board-meta">
+          <span id="pickCountLabel">Selected: 0 / 10</span>
+          <span id="roundTicketsCountLabel">Round Tickets: 0 / 10</span>
+        </div>
+        <div class="keno-grid" id="kenoGrid"></div>
+
+        <div class="bet-row">
+          <input
+            type="number"
+            class="bet-input"
+            id="betInput"
+            min="2"
+            step="1"
+            value="10"
+            placeholder="Bet (ETB)"
+          />
+          <button class="chip-btn" id="btnMaxBet">MAX</button>
+        </div>
+
+        <div class="quick-chips">
+          <button class="chip-btn" data-bet="2">2</button>
+          <button class="chip-btn" data-bet="10">10</button>
+          <button class="chip-btn" data-bet="25">25</button>
+          <button class="chip-btn" data-bet="50">50</button>
+          <button class="chip-btn" data-bet="100">100</button>
+          <button class="chip-btn" data-bet="250">250</button>
+        </div>
+
+        <div class="limit-note" id="betLimitNote">
+          Min Bet: 2 ETB • Max Bet: Main Wallet balance • Big Win Cap: 25,000 ETB
+        </div>
+
+        <button class="cut-btn" id="btnCutTicket">+ CUT TICKET</button>
+        <div class="feedback-msg" id="gameFeedback"></div>
+      </div>
+
+      <div class="card">
+        <strong data-i18n="myTickets">My Round Tickets</strong>
+        <div id="myTicketsList"></div>
+      </div>
+    </section>
+
+    <!-- STANDINGS / HISTORY PAGE -->
+    <section class="page" id="page-standings">
+      <div class="card">
+        <h3 style="margin-top:0;" data-i18n="standingsTitle">Recent Rounds & Draws</h3>
+        <div id="historyList"></div>
+      </div>
+    </section>
+
+    <!-- DEPOSIT PAGE -->
+    <section class="page" id="page-deposit">
+      <div class="card">
+        <h3 style="margin-top:0;" data-i18n="depositTitle">Deposit to Main Wallet</h3>
+        <div class="field-group">
+          <label class="field-label" data-i18n="methodLabel">Payment Method</label>
+          <select class="field-select" id="depMethod">
+            <option value="TELEBIRR">Telebirr</option>
+            <option value="CBE_BIRR">CBE Birr</option>
+            <option value="EBIRR">EBIRR</option>
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" data-i18n="amountLabel">Amount (ETB)</label>
+          <input type="number" class="field-input" id="depAmount" min="2" placeholder="e.g. 100" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" data-i18n="txIdLabel">Transaction ID / SMS Ref</label>
+          <input type="text" class="field-input" id="depTxId" placeholder="e.g. TX123456" />
+        </div>
+        <button class="action-btn" id="btnSubmitDeposit" data-i18n="submitDeposit">Submit Deposit</button>
+        <div class="feedback-msg" id="depFeedback"></div>
+      </div>
+    </section>
+
+    <!-- WITHDRAW PAGE -->
+    <section class="page" id="page-withdraw">
+      <div class="card">
+        <h3 style="margin-top:0;" data-i18n="withdrawTitle">Withdraw from Win Wallet</h3>
+        <div class="field-group">
+          <label class="field-label" data-i18n="amountLabel">Amount (ETB)</label>
+          <input type="number" class="field-input" id="wdAmount" min="2" placeholder="e.g. 200" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" data-i18n="destLabel">Destination Account / Phone</label>
+          <input type="text" class="field-input" id="wdDest" placeholder="+2519..." />
+        </div>
+        <button class="action-btn" id="btnSubmitWithdraw" data-i18n="submitWithdraw">Request Withdrawal</button>
+        <div class="feedback-msg" id="wdFeedback"></div>
+      </div>
+    </section>
+
+    <!-- PROFILE & SUPPORT PAGE -->
+    <section class="page" id="page-profile">
+      <div class="card">
+        <h3 style="margin-top:0;" data-i18n="profileTitle">Player Profile & Rules</h3>
+        <p style="font-size:13px; color:var(--text-muted);" id="profilePlayerInfo">Player: player_101</p>
+        <p style="font-size:13px; color:var(--text-muted);">
+          • Timers: 60s BETTING • 5s CALCULATING • 15s DRAWING<br />
+          • Min Bet: 2 ETB • Max Bet: Main Wallet Balance<br />
+          • Max 10 tickets per round (same ticket allowed up to 10 times)<br />
+          • Big Win Cap: 25,000 ETB • Withdrawals from Win Wallet only
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Dock -->
+  <nav class="bottom-dock">
+    <div class="dock-inner">
+      <button class="dock-btn active" data-page="home">
+        <span>🎱</span>
+        <span data-i18n="navGame">Game</span>
+      </button>
+      <button class="dock-btn" data-page="standings">
+        <span>📊</span>
+        <span data-i18n="navStandings">Standings</span>
+      </button>
+      <button class="dock-btn" data-page="deposit">
+        <span>➕</span>
+        <span data-i18n="navDeposit">Deposit</span>
+      </button>
+      <button class="dock-btn" data-page="withdraw">
+        <span>💸</span>
+        <span data-i18n="navWithdraw">Withdraw</span>
+      </button>
+      <button class="dock-btn" data-page="profile">
+        <span>👤</span>
+        <span data-i18n="navProfile">Profile</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const SERVER_URL = urlParams.get('server') || window.location.origin;
+    const PLAYER_ID = urlParams.get('playerId') || 'player_101';
+
+    const MIN_BET = 2;
+    const MAX_PICKS = 10;
+    const MAX_TICKETS = 10;
+
+    const i18n = {
+      en: {
+        mainWallet: 'Main (Play) Wallet',
+        winWallet: 'Win Wallet',
+        myTickets: 'My Round Tickets',
+        standingsTitle: 'Recent Rounds & Draws',
+        depositTitle: 'Deposit to Main Wallet',
+        withdrawTitle: 'Withdraw from Win Wallet',
+        profileTitle: 'Player Profile & Rules',
+        methodLabel: 'Payment Method',
+        amountLabel: 'Amount (ETB)',
+        txIdLabel: 'Transaction ID / SMS Ref',
+        destLabel: 'Destination Account / Phone',
+        submitDeposit: 'Submit Deposit',
+        submitWithdraw: 'Request Withdrawal',
+        navGame: 'Game',
+        navStandings: 'Standings',
+        navDeposit: 'Deposit',
+        navWithdraw: 'Withdraw',
+        navProfile: 'Profile',
+      },
+      am: {
+        mainWallet: 'ዋና የጨዋታ ዋሌት (Main)',
+        winWallet: 'የድል ዋሌት (Win)',
+        myTickets: 'የዚህ ዙር ትኬቶቼ',
+        standingsTitle: 'ያለፉ ዙሮች እና ውጤቶች',
+        depositTitle: 'ወደ Main Wallet ገንዘብ ማስገባት',
+        withdrawTitle: 'ከ Win Wallet ገንዘብ ማውጣት',
+        profileTitle: 'የተጫዋች መረጃ እና ሕጎች',
+        methodLabel: 'የመክፈያ መንገድ',
+        amountLabel: 'መጠን (ብር / ETB)',
+        txIdLabel: 'የትራንዛክሽን አይዲ / ኤስኤምኤስ ኮድ',
+        destLabel: 'የመቀበያ ሒሳብ / ስልክ',
+        submitDeposit: 'ዲፖዚት አስገባ',
+        submitWithdraw: 'ዊዝድሮው ጠይቅ',
+        navGame: 'ጨዋታ',
+        navStandings: 'ውጤቶች',
+        navDeposit: 'ዲፖዚት',
+        navWithdraw: 'ዊዝድሮው',
+        navProfile: 'መገለጫ',
+      },
+    };
+
+    let lang = 'en';
+    let soundEnabled = true;
+    let pageStack = ['home'];
+    let currentPage = 'home';
+
+    let selectedPicks = new Set();
+    let inspectedTicketId = null;
+    let roundTickets = [];
+    let drawnNumbers = [];
+    let currentPhase = 'BETTING';
+    let wallets = { mainWallet: 0, winWallet: 0 };
+
+    const socket = io(SERVER_URL, {
+      query: { playerId: PLAYER_ID },
+      transports: ['websocket', 'polling'],
+    });
+
+    function applyLanguage() {
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (i18n[lang] && i18n[lang][key]) {
+          el.textContent = i18n[lang][key];
+        }
+      });
+      document.getElementById('btnLang').textContent = lang === 'en' ? 'አማ' : 'EN';
+    }
+
+    function switchPage(nextPage, pushHistory = true) {
+      if (!document.getElementById(`page-${nextPage}`)) return;
+      if (pushHistory && nextPage !== currentPage) {
+        pageStack.push(nextPage);
+      }
+      currentPage = nextPage;
+      document.querySelectorAll('.page').forEach((p) => p.classList.remove('active'));
+      document.getElementById(`page-${nextPage}`).classList.add('active');
+      document.querySelectorAll('.dock-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-page') === nextPage);
+      });
+      if (nextPage === 'standings') loadHistory();
+    }
+
+    function goBackPage() {
+      if (pageStack.length > 1) {
+        pageStack.pop();
+        const prev = pageStack[pageStack.length - 1];
+        switchPage(prev, false);
+      } else {
+        switchPage('home', false);
+      }
+    }
+
+    function renderWallets() {
+      document.getElementById('mainWalletVal').textContent = `${Number(wallets.mainWallet || 0).toFixed(2)} ETB`;
+      document.getElementById('winWalletVal').textContent = `${Number(wallets.winWallet || 0).toFixed(2)} ETB`;
+      document.getElementById('betLimitNote').textContent =
+        lang === 'am'
+          ? `ሚኒመም: 2 ብር • ማክሲመም: ${Number(wallets.mainWallet || 0).toFixed(0)} ብር (Main Wallet) • Big Win: 25,000 ብር`
+          : `Min Bet: 2 ETB • Max Bet: ${Number(wallets.mainWallet || 0).toFixed(0)} ETB (Main Wallet) • Big Win Cap: 25,000 ETB`;
+    }
+
+    function buildBoard() {
+      const grid = document.getElementById('kenoGrid');
+      grid.innerHTML = '';
+      for (let n = 1; n <= 80; n++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'num-btn';
+        btn.textContent = String(n);
+        btn.dataset.num = String(n);
+        btn.addEventListener('click', () => onToggleNumber(n));
+        grid.appendChild(btn);
+      }
+      refreshBoardHighlights();
+    }
+
+    function onToggleNumber(num) {
+      if (currentPhase !== 'BETTING') {
+        setFeedback('gameFeedback', lang === 'am' ? 'መቁረጥ የሚቻለው በ BETTING ሰዓት ብቻ ነው።' : 'Numbers can only be picked during BETTING.', false);
+        return;
+      }
+      if (selectedPicks.has(num)) {
+        selectedPicks.delete(num);
+      } else {
+        if (selectedPicks.size >= MAX_PICKS) {
+          setFeedback('gameFeedback', lang === 'am' ? 'ቢበዛ 10 ቁጥር ብቻ መምረጥ ይቻላል።' : 'Maximum 10 numbers allowed.', false);
+          return;
+        }
+        selectedPicks.add(num);
+      }
+      refreshBoardHighlights();
+    }
+
+    function refreshBoardHighlights() {
+      const inspectedTicket = roundTickets.find((t) => t.id === inspectedTicketId);
+      const inspectedSet = new Set(inspectedTicket ? inspectedTicket.picks : []);
+      const drawnSet = new Set(drawnNumbers);
+
+      document.querySelectorAll('.num-btn').forEach((btn) => {
+        const n = Number(btn.dataset.num);
+        btn.classList.toggle('selected', selectedPicks.has(n));
+        btn.classList.toggle('drawn', drawnSet.has(n));
+        btn.classList.toggle('inspected', inspectedSet.has(n));
+      });
+      document.getElementById('pickCountLabel').textContent = `${lang === 'am' ? 'የተመረጡ' : 'Selected'}: ${selectedPicks.size} / ${MAX_PICKS}`;
+    }
+
+    function renderDrawnBalls() {
+      const strip = document.getElementById('drawnStrip');
+      strip.innerHTML = '';
+      drawnNumbers.forEach((n) => {
+        const ball = document.createElement('span');
+        ball.className = 'ball';
+        ball.textContent = String(n);
+        strip.appendChild(ball);
+      });
+    }
+
+    function renderRoundState(state) {
+      currentPhase = state.phase || 'BETTING';
+      drawnNumbers = Array.isArray(state.drawnNumbers) ? state.drawnNumbers : [];
+      document.getElementById('roundLabel').textContent = `${lang === 'am' ? 'ዙር' : 'Round'} #${state.roundNumber}`;
+      const badge = document.getElementById('phaseBadge');
+      badge.textContent = currentPhase;
+      badge.className = `phase-badge phase-${currentPhase}`;
+
+      document.getElementById('timerNum').textContent = `${state.secondsRemaining ?? 0}s`;
+      document.getElementById('timerSub').textContent =
+        currentPhase === 'BETTING'
+          ? (lang === 'am' ? 'ትኬት ይቁረጡ' : 'Place your bet')
+          : currentPhase === 'CALCULATING'
+          ? (lang === 'am' ? 'በማስላት ላይ...' : 'Calculating pool...')
+          : (lang === 'am' ? 'ቁጥሮች በመውጣት ላይ...' : 'Drawing 20 balls...');
+
+      document.getElementById('btnCutTicket').disabled = currentPhase !== 'BETTING';
+      renderDrawnBalls();
+      refreshBoardHighlights();
+    }
+
+    function renderMyTickets() {
+      const list = document.getElementById('myTicketsList');
+      const mine = roundTickets.filter((t) => t.playerId === PLAYER_ID);
+      document.getElementById('roundTicketsCountLabel').textContent =
+        `${lang === 'am' ? 'ትኬቶቼ' : 'My Tickets'}: ${mine.length} / ${MAX_TICKETS}`;
+
+      if (!mine.length) {
+        list.innerHTML = `<div style="font-size:12px; color:var(--text-muted); margin-top:6px;">${
+          lang === 'am' ? 'በዚህ ዙር የተቆረጠ ትኬት የለም።' : 'No tickets cut in this round yet.'
+        }</div>`;
+        return;
+      }
+
+      list.innerHTML = mine
+        .map((t) => {
+          const isInspected = t.id === inspectedTicketId;
+          return `
+            <div class="ticket-item ${isInspected ? 'active-inspect' : ''}" data-tid="${t.id}">
+              <div class="ticket-top">
+                <span>${lang === 'am' ? 'መደብ' : 'Bet'}: ${t.bet} ETB</span>
+                <span>${t.status || 'OPEN'}</span>
+              </div>
+              <div class="ticket-picks">[${(t.picks || []).join(', ')}]</div>
+            </div>
+          `;
+        })
+        .join('');
+
+      list.querySelectorAll('.ticket-item').forEach((el) => {
+        el.addEventListener('click', () => {
+          const tid = el.getAttribute('data-tid');
+          inspectedTicketId = inspectedTicketId === tid ? null : tid;
+          renderMyTickets();
+          refreshBoardHighlights();
+        });
+      });
+    }
+
+    function setFeedback(elId, msg, ok) {
+      const el = document.getElementById(elId);
+      el.textContent = msg || '';
+      el.className = `feedback-msg ${ok ? 'feedback-ok' : 'feedback-err'}`;
+    }
+
+    document.getElementById('btnCutTicket').addEventListener('click', () => {
+      const picks = Array.from(selectedPicks).sort((a, b) => a - b);
+      const bet = Number(document.getElementById('betInput').value);
+
+      if (picks.length < 1 || picks.length > MAX_PICKS) {
+        setFeedback('gameFeedback', lang === 'am' ? 'ቢያንስ 1 እስከ 10 ቁጥር ይምረጡ።' : 'Pick between 1 and 10 numbers.', false);
+        return;
+      }
+      if (!Number.isFinite(bet) || bet < MIN_BET) {
+        setFeedback('gameFeedback', lang === 'am' ? 'ሚኒመም መደብ 2 ብር ነው።' : 'Minimum bet is 2 ETB.', false);
+        return;
+      }
+      if (bet > Number(wallets.mainWallet || 0)) {
+        setFeedback(
+          'gameFeedback',
+          lang === 'am' ? 'መደቡ በ Main Wallet ካለው ብር በላይ ነው።' : 'Bet exceeds your Main Wallet balance.',
+          false
+        );
+        return;
+      }
+
+      socket.emit('ticket:place', { picks, bet }, (res) => {
+        if (res && res.ok) {
+          if (res.ticket) {
+            roundTickets.push(res.ticket);
+            renderMyTickets();
+          }
+          setFeedback('gameFeedback', lang === 'am' ? 'ትኬቱ ተቆርጧል!' : 'Ticket placed!', true);
+        } else {
+          setFeedback('gameFeedback', (res && res.error) || 'Ticket rejected', false);
+        }
+      });
+    });
+
+    document.querySelectorAll('.quick-chips .chip-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.getElementById('betInput').value = btn.getAttribute('data-bet');
+      });
+    });
+
+    document.getElementById('btnMaxBet').addEventListener('click', () => {
+      const maxVal = Math.max(MIN_BET, Math.floor(Number(wallets.mainWallet || 0)));
+      document.getElementById('betInput').value = String(maxVal);
+    });
+
+    document.getElementById('btnSubmitDeposit').addEventListener('click', () => {
+      const amount = Number(document.getElementById('depAmount').value);
+      const txId = document.getElementById('depTxId').value.trim();
+      const method = document.getElementById('depMethod').value;
+
+      socket.emit('deposit:submit', { amount, txId, method }, (res) => {
+        if (res && res.ok) {
+          setFeedback('depFeedback', `Status: ${res.status} (${res.credited || 0} ETB)`, true);
+        } else {
+          setFeedback('depFeedback', (res && res.error) || 'Deposit failed', false);
+        }
+      });
+    });
+
+    document.getElementById('btnSubmitWithdraw').addEventListener('click', () => {
+      const amount = Number(document.getElementById('wdAmount').value);
+      const destination = document.getElementById('wdDest').value.trim();
+
+      socket.emit('withdraw:submit', { amount, destination }, (res) => {
+        if (res && res.ok) {
+          setFeedback('wdFeedback', `Withdrawal ID: ${res.withdrawal.id} (${res.withdrawal.status})`, true);
+        } else {
+          setFeedback('wdFeedback', (res && res.error) || 'Withdrawal rejected', false);
+        }
+      });
+    });
+
+    async function loadHistory() {
+      try {
+        const resp = await fetch(`${SERVER_URL}/api/history`);
+        const data = await resp.json();
+        const container = document.getElementById('historyList');
+        if (!data.ok || !data.history.length) {
+          container.innerHTML = '<div style="color:var(--text-muted);">No completed rounds yet.</div>';
+          return;
+        }
+        container.innerHTML = data.history
+          .map(
+            (r) => `
+          <div class="history-card">
+            <strong>Round #${r.roundNumber}</strong> • Bet: ${r.totalBet} ETB • Payout: ${r.totalPayout} ETB
+            <div style="margin-top:4px; color:var(--gold-bright);">Drawn: ${(r.drawnNumbers || []).join(', ')}</div>
+          </div>
+        `
+          )
+          .join('');
+      } catch (e) {
+        // ignore network hiccup
+      }
+    }
+
+    document.getElementById('btnBack').addEventListener('click', goBackPage);
+    document.getElementById('btnHome').addEventListener('click', () => switchPage('home'));
+    document.getElementById('openDepositFromMain').addEventListener('click', () => switchPage('deposit'));
+    document.getElementById('openWithdrawFromWin').addEventListener('click', () => switchPage('withdraw'));
+    document.getElementById('btnLang').addEventListener('click', () => {
+      lang = lang === 'en' ? 'am' : 'en';
+      applyLanguage();
+      renderWallets();
+      renderMyTickets();
+    });
+    document.getElementById('btnSound').addEventListener('click', () => {
+      soundEnabled = !soundEnabled;
+      document.getElementById('btnSound').textContent = soundEnabled ? '🔊' : '🔇';
+    });
+    document.querySelectorAll('.dock-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchPage(btn.getAttribute('data-page')));
+    });
+
+    socket.on('connect', () => {
+      const pill = document.getElementById('connPill');
+      pill.textContent = 'LIVE';
+      pill.classList.add('online');
+    });
+
+    socket.on('disconnect', () => {
+      const pill = document.getElementById('connPill');
+      pill.textContent = 'OFFLINE';
+      pill.classList.remove('online');
+    });
+
+    socket.on('round:state', renderRoundState);
+    socket.on('round:tick', renderRoundState);
+    socket.on('draw:ball', ({ drawnNumbers: balls }) => {
+      drawnNumbers = balls || [];
+      renderDrawnBalls();
+      refreshBoardHighlights();
+    });
+
+    socket.on('wallet:update', (w) => {
+      wallets = w || wallets;
+      renderWallets();
+    });
+
+    socket.on('round:completed', () => {
+      roundTickets = [];
+      inspectedTicketId = null;
+      renderMyTickets();
+      refreshBoardHighlights();
+    });
+
+    document.getElementById('profilePlayerInfo').textContent = `Player ID: ${PLAYER_ID}`;
+    buildBoard();
+    applyLanguage();
+    renderWallets();
+    renderMyTickets();
+  </script>
+</body>
+</html>
